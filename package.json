@@ -1,0 +1,14 @@
+{
+  "name": "sunflower-sun-cycle",
+  "private": true,
+  "description": "A procedurally grown three.js sunflower that tracks the sun and opens from bud to bloom. By Shreenidhi",
+  "scripts": {
+    "start": "serve -l 5175 ."
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "serve": "^14.2.8"
+  }
+}
