@@ -80,15 +80,17 @@ export function createGround() {
         float grain = fbm(p * 7.0), grit = n2(p * 65.0);
         float bed = 1.0 - smoothstep(0.55, 1.25, r);
         float mound = 1.0 - smoothstep(0.25, 0.85, r);
-        vec3 earth = mix(vec3(0.16,0.105,0.065), vec3(0.24,0.16,0.095), grain);
-        earth *= 0.8 + 0.35 * grit;
-        earth = mix(earth, vec3(0.10,0.065,0.04), mound * 0.45);   // damp soil at roots
-        vec3 meadow = mix(vec3(0.13,0.22,0.08), vec3(0.22,0.30,0.11), fbm(p * 1.4));
+        vec3 earth = mix(vec3(0.085,0.055,0.035), vec3(0.145,0.095,0.055), grain);
+        earth *= 0.82 + 0.30 * grit;
+        earth = mix(earth, vec3(0.052,0.034,0.022), mound * 0.5);   // damp soil at roots
+        // Muted, softly defocused distant meadow so the vivid plant silhouette stands out.
+        vec3 meadow = mix(vec3(0.048,0.072,0.038), vec3(0.095,0.125,0.058), fbm(p * 0.55));
+        meadow = mix(meadow, vec3(0.075,0.105,0.075), smoothstep(6.0, 22.0, r) * 0.55);
         vec3 base = mix(meadow, earth, bed);
         // soft contact shadow under the plant
         float sh = exp(-dot(p*vec2(1.0,1.15), p*vec2(1.0,1.15)) * 1.7);
-        base *= 1.0 - sh * 0.45;
-        vec3 col = base * (uAmb * 1.25 + uSunCol * 0.85 * (1.0 - uNight));
+        base *= 1.0 - sh * 0.5;
+        vec3 col = base * (uAmb * 1.1 + uSunCol * 0.72 * (1.0 - uNight));
         col = mix(col, uFog, smoothstep(10.0, 25.0, r));
         gl_FragColor = vec4(col, 1.0);
       }`,
@@ -106,7 +108,7 @@ export function createGround() {
     fragmentShader: `uniform vec3 uSunCol,uAmb; uniform float uNight; varying vec3 vW,vN; varying vec2 vUv;
       float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
       float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
-      void main(){ float g=n2(vW.xz*28.0)*0.6 + n2(vW.xz*90.0)*0.4; vec3 base=mix(vec3(0.11,0.072,0.043),vec3(0.21,0.14,0.082),g); base*=0.85+0.25*n2(vUv*40.0); vec3 c=base*(uAmb+uSunCol*max(dot(normalize(vN),normalize(vec3(0.3,0.9,0.4))),0.0)*0.8*(1.0-uNight)); gl_FragColor=vec4(c,1.0); }`,
+      void main(){ float g=n2(vW.xz*28.0)*0.6 + n2(vW.xz*90.0)*0.4; vec3 base=mix(vec3(0.06,0.039,0.023),vec3(0.13,0.086,0.049),g); base*=0.85+0.25*n2(vUv*40.0); vec3 c=base*(uAmb+uSunCol*max(dot(normalize(vN),normalize(vec3(0.3,0.9,0.4))),0.0)*0.8*(1.0-uNight)); gl_FragColor=vec4(c,1.0); }`,
   }));
   mound.position.y = -0.015;
   g.add(mound);
@@ -156,8 +158,8 @@ export function createGround() {
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
       }`,
     fragmentShader: `uniform vec3 uSunCol,uAmb,uFog; uniform float uNight; varying vec2 vUv; varying float vS; varying vec3 vW;
-      void main(){ vec3 base = mix(vec3(0.13,0.26,0.06), vec3(0.31,0.44,0.13), vS * 0.6 + vUv.y * 0.45);
-        vec3 c = base * (uAmb + uSunCol * (0.55 + 0.45 * vUv.y) * (1.0 - uNight));
+      void main(){ vec3 base = mix(vec3(0.055,0.115,0.035), vec3(0.16,0.235,0.07), vS * 0.6 + vUv.y * 0.45);
+        vec3 c = base * (uAmb + uSunCol * (0.5 + 0.4 * vUv.y) * (1.0 - uNight));
         c = mix(c, uFog, smoothstep(8.0, 22.0, length(vW.xz)));
         gl_FragColor = vec4(c, 1.0); }`,
   });

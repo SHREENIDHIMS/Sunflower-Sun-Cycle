@@ -96,7 +96,7 @@ function bractGeometry() {
   const pos = [], uv = [], idx = [];
   for (let j = 0; j <= NV; j++) {
     const v = j / NV;
-    const w = 0.125 * Math.sin(Math.pow(v, 0.65) * Math.PI) * (1 - 0.18 * v);
+    const w = 0.058 * Math.sin(Math.pow(v, 0.65) * Math.PI) * (1 - 0.18 * v);
     for (let i = 0; i <= NU; i++) {
       const u = i / NU, s = u * 2 - 1;
       pos.push(s * w, v * len, 0.055 * Math.sin(v * Math.PI) - 0.03 * v * v + 0.012 * (1 - s * s));
@@ -116,17 +116,18 @@ function bractGeometry() {
 }
 
 function petalGeometry() {
-  const NU = 12, NV = 22, len = 0.55;
+  const NU = 12, NV = 22, len = 0.46;
   const pos = [], uv = [], idx = [];
   for (let j = 0; j <= NV; j++) {
     const v = j / NV;
-    const notch = Math.exp(-Math.pow((v - 0.96) / 0.045, 2)) * 0.02;
-    let w = 0.115 * Math.sin(Math.pow(v, 0.62) * Math.PI * 0.97) * (0.72 + 0.36 * v);
+    const notch = Math.exp(-Math.pow((v - 0.97) / 0.04, 2)) * 0.028;
+    // Slender ligule, widest around mid-length, gently tapered to a 3-toothed tip.
+    const w = 0.048 * Math.sin(Math.pow(v, 0.58) * Math.PI * 0.995) * (0.68 + 0.42 * v);
     for (let i = 0; i <= NU; i++) {
       const u = i / NU, s = u * 2 - 1;
-      const lobes = sm(0.8, 1.0, v) * (Math.exp(-Math.pow((u - 0.32) / 0.05, 2)) + Math.exp(-Math.pow((u - 0.68) / 0.05, 2)));
-      const y = v * len - notch * lobes * 1.6;
-      const cup = 0.02 * (1 - s * s) * Math.sin(v * Math.PI) + 0.006 * Math.cos(s * Math.PI * 3) * Math.sin(v * Math.PI);
+      const lobes = sm(0.84, 1.0, v) * (Math.exp(-Math.pow((u - 0.30) / 0.055, 2)) + Math.exp(-Math.pow((u - 0.70) / 0.055, 2)));
+      const y = v * len - notch * lobes * 1.4;
+      const cup = 0.012 * (1 - s * s) * Math.sin(v * Math.PI) + 0.004 * Math.cos(s * Math.PI * 3) * Math.sin(v * Math.PI);
       pos.push(s * w * (1 - 0.22 * lobes), y, cup);
       uv.push(u, v);
     }
@@ -144,10 +145,14 @@ function petalGeometry() {
 }
 
 function floretGeometry() {
-  const tube = new THREE.CylinderGeometry(0.013, 0.009, 0.052, 6, 1, true);
-  tube.translate(0, 0.026, 0);
-  const star = new THREE.CircleGeometry(0.019, 5, 0, TAU);
-  star.rotateX(-Math.PI / 2); star.translate(0, 0.052, 0);
+  // Each disk floret is a slim tubular corolla capped by a small 5-point star;
+  // sized to the Vogel spiral spacing so individual florets read clearly.
+  const tube = new THREE.CylinderGeometry(0.0052, 0.0072, 0.042, 5, 1, true);
+  tube.translate(0, 0.021, 0);
+  const star = new THREE.CircleGeometry(0.0105, 5, 0, TAU);
+  star.rotateX(-Math.PI / 2); star.translate(0, 0.042, 0);
+  tube.setAttribute('aCap', new THREE.BufferAttribute(new Float32Array(tube.attributes.position.count), 1));
+  star.setAttribute('aCap', new THREE.BufferAttribute(new Float32Array(star.attributes.position.count).fill(1), 1));
   return mergeGeometries([tube, star], false) || tube;
 }
 
@@ -206,12 +211,12 @@ export function createSunflower(seed = 2026) {
       void main(){
         float fib = n2(vec2(vUv.x * 38.0, vUv.y * 140.0));
         float ridge = sin(vUv.x * 6.28318 * 12.0 + fib * 1.2) * 0.5 + 0.5;
-        vec3 base = mix(vec3(0.16, 0.30, 0.09), vec3(0.27, 0.44, 0.14), vH);
-        base *= 0.82 + 0.24 * ridge + 0.12 * fib;
-        base = mix(base, vec3(0.30, 0.27, 0.14), smoothstep(0.72, 1.0, vH) * (0.35 + 0.35 * uBloom));
+        vec3 base = mix(vec3(0.14, 0.31, 0.075), vec3(0.24, 0.45, 0.115), vH);
+        base *= 0.74 + 0.36 * ridge + 0.14 * fib;
+        base = mix(base, vec3(0.28, 0.26, 0.13), smoothstep(0.72, 1.0, vH) * (0.35 + 0.35 * uBloom));
         float fine = pow(max(n2(vec2(vUv.x * 110.0, vUv.y * 260.0)), 0.0001), 3.0);
-        base += vec3(0.30, 0.35, 0.18) * fine * 0.18;   // fine hairs catching the sun
-        vec3 c = lit(normalize(vN), base, 0.22);
+        base += vec3(0.38, 0.44, 0.20) * fine * 0.24;   // fine bristly hairs catching the sun
+        vec3 c = lit(normalize(vN), base, 0.28);
         gl_FragColor = vec4(haze(c, vW), 1.0);
       }`,
   });
@@ -275,7 +280,7 @@ export function createSunflower(seed = 2026) {
     const mat = leafMat.clone();
     mat.uniforms = { ...shared, uLeafSeed: { value: rng.next() } };
     const mesh = new THREE.Mesh(leafGeo, mat);
-    mesh.userData = { h, az: i * GOLDEN, size: 0.75 + rng.next() * 0.4, seed: rng.next(), side: i % 2 ? 1 : -1 };
+    mesh.userData = { h, az: i * GOLDEN, size: 0.55 + rng.next() * 0.22, roll: (rng.next() - 0.5) * 0.55, seed: rng.next() };
     mesh.frustumCulled = false;
     group.add(mesh); leaves.push(mesh);
   }
@@ -288,8 +293,8 @@ export function createSunflower(seed = 2026) {
     fragmentShader: `${LIGHT} uniform float uBloom, uRipe; varying vec2 vUv; varying vec3 vW, vN;
       void main(){
         float n = n2(vUv * vec2(28.0, 18.0));
-        vec3 green = vec3(0.20, 0.33, 0.10) * (0.85 + 0.3 * n);
-        vec3 brown = mix(vec3(0.20, 0.11, 0.05), vec3(0.09, 0.06, 0.04), uRipe) * (0.8 + 0.4 * n);
+        vec3 green = vec3(0.16, 0.28, 0.08) * (0.85 + 0.3 * n);
+        vec3 brown = mix(vec3(0.075, 0.045, 0.022), vec3(0.04, 0.028, 0.018), uRipe) * (0.8 + 0.4 * n);
         vec3 base = mix(green, brown, smoothstep(0.15, 0.75, uBloom));
         gl_FragColor = vec4(haze(lit(normalize(vN), base, 0.05), vW), 1.0);
       }` });
@@ -311,19 +316,21 @@ export function createSunflower(seed = 2026) {
       void main(){
         float ang = aBr.x, row = aBr.y, seed = aBr.z;
         float open = smoothstep(0.04, 0.62, uBloom - row * 0.12 - seed * 0.08);
-        float phi = mix(-0.30, 2.10 + seed * 0.15, open);    // from wrapped over bud to splayed collar behind the rays
-        float len = mix(0.55, 1.0 + row * 0.22, smoothstep(0.18, 0.7, uGrow));
+        float phi = mix(-0.62, 1.72 + seed * 0.12, open);    // closed dome over bud -> modest collar behind rays
+        float len = mix(0.80, 0.55 + row * 0.08, smoothstep(0.18, 0.7, uGrow));
         vec3 rad = vec3(cos(ang), sin(ang), 0.0), tang = vec3(-sin(ang), cos(ang), 0.0), z = vec3(0.0, 0.0, 1.0);
-        vec3 base = rad * (${DR} * (0.92 + row * 0.10)) + z * (-0.035 - row * 0.045);
-        vec3 dir = rad * sin(phi) + z * cos(phi);
+        vec3 base = rad * (${DR} * (0.92 + row * 0.10)) + z * (-0.030 - row * 0.040);
+        vec3 dir = normalize(rad * sin(phi) + z * cos(phi) - rad * 0.22 * (1.0 - open) * uv.y);
         vec3 nrm = rad * cos(phi) - z * sin(phi);
         vec3 p = position * len;
-        p.y *= mix(1.15, 1.0, open);
+        p.y *= mix(1.05, 1.0, open);
         float w = sin(uT * 1.9 + seed * 19.0) * 0.012 * uWind * uv.y;
         vec3 wpos = base + dir * p.y + tang * p.x + nrm * (p.z + w);
-        vN = normalize(nrm * normal.z + tang * normal.x + dir * normal.y);
-        vUv = uv; vSeed = seed; vRow = row; vW = wpos;
-        gl_Position = projectionMatrix * viewMatrix * vec4(wpos, 1.0);
+        vec3 nloc = normalize(nrm * normal.z + tang * normal.x + dir * normal.y);
+        vec4 wp = modelMatrix * vec4(wpos, 1.0);
+        vN = normalize(mat3(modelMatrix) * nloc);
+        vUv = uv; vSeed = seed; vRow = row; vW = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: `${LIGHT} uniform float uRipe; varying vec2 vUv; varying vec3 vW, vN; varying float vSeed, vRow;
       void main(){
@@ -333,7 +340,7 @@ export function createSunflower(seed = 2026) {
         base = mix(base, vec3(0.30, 0.33, 0.12), ridge * 0.35);
         base = mix(base, vec3(0.30, 0.24, 0.13), smoothstep(0.65, 1.0, vUv.y) * 0.35);
         base = mix(base, base * vec3(0.75, 0.62, 0.45), uRipe * 0.7);
-        gl_FragColor = vec4(haze(lit(normalize(vN), base, 0.35), vW), 1.0);
+        gl_FragColor = vec4(haze(lit(normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), base, 0.35), vW), 1.0);
       }`,
   });
   const bracts = new THREE.InstancedMesh(brGeo, brMat, BRACT_N);
@@ -364,23 +371,25 @@ export function createSunflower(seed = 2026) {
         vec3 p = position; p.y *= size; p.x *= mix(0.35, 1.0, open);
         float flutter = sin(uT * 2.1 + ang * 3.0 + seed * 12.0) * 0.022 * uWind * p.y;
         vec3 wpos = base + dir * p.y + tang * (p.x + flutter) + nrm * p.z;
-        vN = normalize(nrm * normal.z + tang * normal.x + dir * normal.y);
-        vUv = uv; vSeed = seed; vOpen = open; vW = wpos;
-        gl_Position = projectionMatrix * viewMatrix * vec4(wpos, 1.0);
+        vec3 nloc = normalize(nrm * normal.z + tang * normal.x + dir * normal.y);
+        vec4 wp = modelMatrix * vec4(wpos, 1.0);
+        vN = normalize(mat3(modelMatrix) * nloc);
+        vUv = uv; vSeed = seed; vOpen = open; vW = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: `${LIGHT} uniform float uRipe; varying vec2 vUv; varying vec3 vW, vN; varying float vSeed, vOpen;
       void main(){
         float u = vUv.x, v = vUv.y, s = u * 2.0 - 1.0;
         float striation = sin(u * 46.0 + sin(v * 6.0) * 1.5 + vSeed * 10.0) * 0.5 + 0.5;
         float micro = n2(vec2(u * 65.0, v * 100.0) + vSeed * 9.0);
-        vec3 amber = vec3(0.95, 0.48, 0.02), gold = vec3(1.0, 0.78, 0.06), tip = vec3(1.0, 0.90, 0.28);
-        vec3 base = mix(amber, gold, smoothstep(0.0, 0.45, v));
-        base = mix(base, tip, smoothstep(0.6, 1.0, v) * 0.6);
-        base *= 0.88 + 0.16 * striation + 0.08 * micro;
-        base += vec3(0.12, 0.08, 0.0) * exp(-abs(s) * 6.0) * (1.0 - v * 0.5);
-        base = mix(base, base * vec3(0.78, 0.60, 0.36), uRipe * (0.45 + 0.35 * v));
-        vec3 c = lit(normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), base, 0.55);
-        c += gold * pow(max(dot(normalize(vN), uSunDir), 0.0001), 3.0) * 0.08 * vOpen;
+        vec3 amber = vec3(0.52, 0.19, 0.002), gold = vec3(0.68, 0.34, 0.006), tip = vec3(0.80, 0.46, 0.016);
+        vec3 base = mix(amber, gold, smoothstep(0.0, 0.48, v));
+        base = mix(base, tip, smoothstep(0.62, 1.0, v) * 0.55);
+        base *= 0.86 + 0.16 * striation + 0.08 * micro;
+        base += vec3(0.08, 0.05, 0.0) * exp(-abs(s) * 6.0) * (1.0 - v * 0.5);
+        base = mix(base, base * vec3(0.72, 0.52, 0.30), uRipe * (0.45 + 0.35 * v));
+        vec3 c = lit(normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), base, 0.42);
+        c += vec3(0.42, 0.22, 0.01) * pow(max(dot(normalize(vN), uSunDir), 0.0001), 3.0) * 0.10 * vOpen;
         gl_FragColor = vec4(haze(c, vW), 1.0);
       }`,
   });
@@ -397,8 +406,8 @@ export function createSunflower(seed = 2026) {
   }
   flGeo.setAttribute('aFl', new THREE.InstancedBufferAttribute(flAttr, 4));
   const flMat = new THREE.ShaderMaterial({ uniforms: shared, side: THREE.DoubleSide,
-    vertexShader: `uniform float uT, uWind, uGrow, uBloom, uRipe; attribute vec4 aFl;
-      varying vec2 vUv; varying vec3 vW, vN; varying float vRn, vSeed, vOpen;
+    vertexShader: `uniform float uT, uWind, uGrow, uBloom, uRipe; attribute vec4 aFl; attribute float aCap;
+      varying vec2 vUv; varying vec3 vW, vN; varying float vRn, vSeed, vOpen, vCap;
       void main(){
         float rn = aFl.x, th = aFl.y, seed = aFl.z;
         float r = rn * ${DR} * 0.96;
@@ -406,31 +415,33 @@ export function createSunflower(seed = 2026) {
         float whorl = sin(rn * 34.0) * 0.07;    // circadian pseudowhorl banding
         open = clamp(open + whorl, 0.0, 1.0);
         open = open * open * (3.0 - 2.0 * open);
-        vec3 base = vec3(cos(th) * r, sin(th) * r, 0.085 * cos(rn * 1.570796) - 0.022);
+        vec3 base = vec3(cos(th) * r, sin(th) * r, 0.085 * cos(rn * 1.570796) - 0.026);
         vec3 nrm = normalize(vec3(cos(th) * rn * 0.35, sin(th) * rn * 0.35, 1.0));
         vec3 tang = vec3(-sin(th), cos(th), 0.0);
-        float sc = mix(0.32, 1.0, smoothstep(0.35, 0.8, uGrow)) * mix(0.62, 1.08, open) * (0.9 + seed * 0.2);
+        float sc = mix(0.35, 1.0, smoothstep(0.35, 0.8, uGrow)) * mix(0.62, 1.06, open) * (0.9 + seed * 0.2);
         float sway = sin(uT * 2.7 + th * 4.0 + seed * 11.0) * 0.005 * uWind * open;
         vec3 p = position * sc;
         vec3 wpos = base + nrm * p.y + tang * (p.x + sway) + cross(nrm, tang) * p.z;
-        vN = normalize(nrm * normal.y + tang * normal.x + cross(nrm, tang) * normal.z);
-        vUv = uv; vRn = rn; vSeed = seed; vOpen = open; vW = wpos;
-        gl_Position = projectionMatrix * viewMatrix * vec4(wpos, 1.0);
+        vec3 nloc = normalize(nrm * normal.y + tang * normal.x + cross(nrm, tang) * normal.z);
+        vec4 wp = modelMatrix * vec4(wpos, 1.0);
+        vN = normalize(mat3(modelMatrix) * nloc);
+        vUv = uv; vRn = rn; vSeed = seed; vOpen = open; vCap = aCap; vW = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
-    fragmentShader: `${LIGHT} uniform float uRipe; varying vec2 vUv; varying vec3 vW, vN; varying float vRn, vSeed, vOpen;
+    fragmentShader: `${LIGHT} uniform float uRipe; varying vec2 vUv; varying vec3 vW, vN; varying float vRn, vSeed, vOpen, vCap;
       void main(){
-        float cap = smoothstep(0.85, 0.98, vUv.y);
-        float star = sin(atan(vUv.x - 0.5, vUv.y - 0.5) * 5.0) * 0.5 + 0.5;
-        float grain = n2(vec2(vRn * 60.0, vSeed * 40.0));
-        vec3 bud = vec3(0.16, 0.12, 0.045) * (0.8 + 0.4 * grain);
-        vec3 bloom = mix(vec3(0.55, 0.26, 0.03), vec3(0.95, 0.62, 0.06), cap * (0.6 + 0.4 * star));
-        vec3 base = mix(bud, bloom, vOpen);
-        // pollen dust on open florets
-        base += vec3(0.35, 0.26, 0.02) * cap * vOpen * grain * 0.45;
-        // ripening darkens the disk into striped seeds from the rim inward
+        vec2 c = vUv - 0.5;
+        float ang = atan(c.y, c.x);
+        float star = 0.5 + 0.5 * cos(ang * 5.0);
+        float grain = n2(vec2(vRn * 80.0, vSeed * 50.0));
+        // ripening advances from the rim inward, turning open florets into dark striped achenes
         float ripe = clamp((uRipe * 1.4 - (1.0 - vRn) * 0.55) / 0.5, 0.0, 1.0);
-        vec3 seed = mix(vec3(0.17, 0.10, 0.05), vec3(0.07, 0.05, 0.035), star) * (0.75 + 0.5 * grain);
-        base = mix(base, seed, ripe);
+        vec3 tube = mix(vec3(0.085, 0.095, 0.028), vec3(0.24, 0.11, 0.018), vOpen);
+        vec3 capCol = mix(vec3(0.11, 0.09, 0.028), mix(vec3(0.42, 0.17, 0.012), vec3(0.82, 0.45, 0.025), 0.45 + 0.55 * star), vOpen);
+        capCol += vec3(0.22, 0.15, 0.01) * vOpen * grain * 0.45;   // pollen dust
+        vec3 achene = mix(vec3(0.13, 0.075, 0.035), vec3(0.04, 0.028, 0.018), star) * (0.75 + 0.5 * grain);
+        vec3 base = mix(tube, capCol, vCap);
+        base = mix(base, achene, ripe * (0.5 + 0.5 * vCap));
         gl_FragColor = vec4(haze(lit(normalize(vN), base, 0.12), vW), 1.0);
       }`,
   });
@@ -440,7 +451,7 @@ export function createSunflower(seed = 2026) {
   // ---------------- pollen motes drifting around the bloom
   const pp = new Float32Array(POLLEN_N * 3), pr = new Float32Array(POLLEN_N * 3);
   for (let i = 0; i < POLLEN_N; i++) {
-    const a = rng.next() * TAU, r = 0.12 + rng.next() * 0.95;
+    const a = rng.next() * TAU, r = 0.08 + rng.next() * 0.62;
     pp.set([Math.cos(a) * r, Math.sin(a) * r, 0.05 + rng.next() * 0.3], i * 3);
     pr.set([rng.next(), rng.next(), rng.next()], i * 3);
   }
@@ -462,7 +473,7 @@ export function createSunflower(seed = 2026) {
         vA = uPollen * smoothstep(0.25, 0.85, uBloom) * (1.0 - uRipe * 0.8) * (0.25 + 0.75 * aP.y);
         vC = mix(vec3(1.0, 0.78, 0.18), vec3(1.0, 0.96, 0.62), aP.x);
         vec4 mv = viewMatrix * modelMatrix * vec4(p, 1.0);
-        gl_PointSize = (1.8 + aP.z * 2.2) * uPx * 6.0 / -mv.z;
+        gl_PointSize = (1.4 + aP.z * 1.8) * uPx * 6.0 / -mv.z;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `varying float vA; varying vec3 vC; void main(){ float d = length(gl_PointCoord - 0.5); float m = smoothstep(0.5, 0.0, d); if (vA * m < 0.01) discard; gl_FragColor = vec4(vC, vA * m * 0.75); }` });
@@ -470,18 +481,25 @@ export function createSunflower(seed = 2026) {
   pollen.frustumCulled = false; head.add(pollen);
 
   // ---------------- per-frame CPU placement of leaves, cotyledons and head
-  const _p = new V3(), _t = new V3(), _x = new V3(), _z = new V3(), _y = new V3(), _m = new THREE.Matrix4();
-  const forward = new V3(0, 0, 1), up = new V3(0, 1, 0), camRight = new V3(1, 0, 0);
-  const tmpN = new V3(), tmpQ = new THREE.Quaternion();
+  const _p = new V3(), _t = new V3(), _bx = new V3(), _bz = new V3(), _rad = new V3(), _sunP = new V3();
+  const _rx = new V3(), _ry = new V3(), _mat = new THREE.Matrix4();
+  const up = new V3(0, 1, 0), camRight = new V3(1, 0, 0);
+  const tmpN = new V3(), tmpQ = new THREE.Quaternion(), spin = new THREE.Quaternion();
 
   function update() {
     const t = L.uT.value, grow = L.uGrow.value, bend = L.uBend.value, track = L.uTrack.value, wind = L.uWind.value;
-    // head sits exactly at deformed stem tip and faces the tracked normal
+    // head sits exactly at deformed stem tip and faces the tracked normal with a stable upright basis
     stemAt(1, bend, grow, track, t, wind, L.uTip.value);
     head.position.copy(L.uTip.value);
-    head.quaternion.setFromUnitVectors(forward, L.uHeadN.value);
-    const headScale = sm(0.30, 0.62, grow);
-    head.scale.setScalar(Math.max(0.001, headScale * 1.18));
+    const n = L.uHeadN.value;
+    _rx.crossVectors(up, n);
+    if (_rx.lengthSq() < 0.01) _rx.copy(camRight);
+    _rx.normalize();
+    _ry.crossVectors(n, _rx).normalize();
+    _mat.makeBasis(_rx, _ry, n);
+    head.quaternion.setFromRotationMatrix(_mat);
+    const headScale = sm(0.30, 0.62, grow) * 0.88;
+    head.scale.setScalar(Math.max(0.001, headScale));
     head.visible = grow > 0.30;
 
     // cotyledons: unfold early, shrivel as true leaves take over
@@ -504,16 +522,20 @@ export function createSunflower(seed = 2026) {
       if (!m.visible) continue;
       stemAt(d.h, bend, grow, track, t, wind, _p);
       stemTangent(d.h, bend, grow, track, t, wind, _t);
-      _z.copy(L.uSunDir.value).addScaledVector(_t, -L.uSunDir.value.dot(_t)).normalize().lerp(camRight, 0.28).normalize();
-      if (_z.lengthSq() < 0.01) _z.copy(camRight);
-      _x.crossVectors(_t, _z).normalize();
-      _z.crossVectors(_x, _t).normalize();
-      tmpN.copy(_z).multiplyScalar(0.78).addScaledVector(_t, 0.42).normalize();
+      // golden-angle phyllotaxis around the stem, each blade angled up and slightly sunward
+      _bx.crossVectors(_t, up);
+      if (_bx.lengthSq() < 0.01) _bx.copy(camRight);
+      _bx.normalize();
+      _bz.crossVectors(_bx, _t).normalize();
+      _rad.copy(_bx).multiplyScalar(Math.cos(d.az)).addScaledVector(_bz, Math.sin(d.az)).normalize();
+      _sunP.copy(L.uSunDir.value).addScaledVector(_t, -L.uSunDir.value.dot(_t));
+      if (_sunP.lengthSq() > 0.001) _sunP.normalize(); else _sunP.copy(_rad);
+      tmpN.copy(_rad).multiplyScalar(0.84).addScaledVector(_t, 0.52).addScaledVector(_sunP, 0.12).normalize();
       tmpQ.setFromUnitVectors(up, tmpN);
-      const spin = new THREE.Quaternion().setFromAxisAngle(up, d.az);
+      spin.setFromAxisAngle(up, d.roll);
       tmpQ.multiply(spin);
       m.quaternion.copy(tmpQ);
-      m.position.copy(_p).addScaledVector(_z, 0.02);
+      m.position.copy(_p);
       m.scale.setScalar(Math.max(0.001, g * d.size));
     }
   }

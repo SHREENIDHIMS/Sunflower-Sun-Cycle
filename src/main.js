@@ -30,16 +30,16 @@ controls.update();
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new V2(innerWidth, innerHeight), 0.32, 0.65, 0.86);
+const bloom = new UnrealBloomPass(new V2(innerWidth, innerHeight), 0.14, 0.42, 1.05);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
 // ------------------------------------------------------------------ simulation state
 const S = {
-  day: 0.36,          // 0 midnight, 0.25 sunrise, 0.5 noon, 0.75 sunset
+  day: 0.27,          // 0 midnight, 0.25 sunrise, 0.5 noon, 0.75 sunset
   play: true,
   daySpeed: 1,
-  grow: 0.42,         // seed -> sprout -> bud -> bloom -> ripe
+  grow: 0.02,         // seed -> sprout -> bud -> bloom -> ripe (full cycle < 15s)
   autoGrow: true,
   ripe: 0,
   trackStrength: 1,
@@ -80,7 +80,7 @@ function setQuality(idx) {
   plant.setQuality([0, 1, 3][idx]);
   world.grass.geometry.instanceCount = [420, 800, world.BLADE_N][idx];
   motes.pts.geometry.setDrawRange(0, [80, 150, motes.N][idx]);
-  bloom.strength = [0.18, 0.26, 0.34][idx];
+  bloom.strength = [0.07, 0.10, 0.14][idx];
   const dpr = Math.min(devicePixelRatio || 1, [1, 1.4, 1.8][idx]);
   renderer.setPixelRatio(dpr);
   composer.setPixelRatio(dpr);
@@ -111,7 +111,7 @@ function updateAtmosphere(elev, sunDir) {
   L.uAmb.value.copy(C_AMB_N).lerp(C_AMB_D, up).multiplyScalar(0.55 + 0.55 * up);
   L.uFog.value.copy(C_FOG_N).lerp(C_FOG_D, up).lerp(C_GOLD, gold * 0.35);
   L.uBounce.value.copy(C_BOUNCE).multiplyScalar(up * 0.65);
-  renderer.toneMappingExposure = 0.92 + 0.18 * up;
+  renderer.toneMappingExposure = 0.88 + 0.12 * up;
   sunDisc.position.copy(sunDir).multiplyScalar(46);
   sunDisc.visible = elev > -0.14;
   const halo = sunDisc.getObjectByName('halo');
@@ -227,8 +227,10 @@ function frame() {
   requestAnimationFrame(frame);
   const raw = clock.getDelta();
   if (document.hidden) return;
-  const dt = Math.min(raw, 0.05);
-  simT += dt;
+  // Wall-clock time drives the life cycle and sun so the whole show stays
+  // under 15 seconds even on slower GPUs; spring physics uses stable substeps.
+  const wallDt = Math.min(raw, 0.25);
+  simT += wallDt;
   avgDt = avgDt * 0.92 + raw * 0.08;
 
   // Auto quality responds to sustained heavy frames.
@@ -237,14 +239,15 @@ function frame() {
     else if (avgDt < 0.017 && S.qIdx < 2) setQuality(S.qIdx + 1);
   }
 
-  // Growth from planted seed to full bloom, then gradual seed ripening.
+  // Short life cycle: ~8.5s seed -> full bloom, ~3.5s ripening (12s total);
+  // the sun crosses the sky every 12s so heliotropism is clear and quick.
   if (S.autoGrow && S.grow < 1) {
-    S.grow = Math.min(1, S.grow + dt * 0.105);
+    S.grow = Math.min(1, S.grow + wallDt / 8.5);
     if (S.grow >= 1) S.autoGrow = false;
   } else if (S.grow >= 0.99) {
-    S.ripe = Math.min(0.75, S.ripe + dt * 0.004 * S.daySpeed);
+    S.ripe = Math.min(0.75, S.ripe + wallDt * (0.75 / 3.5));
   }
-  if (S.play) { S.day = (S.day + dt * 0.0083 * S.daySpeed) % 1; }
+  if (S.play) { S.day = (S.day + wallDt / 12 * S.daySpeed) % 1; }
   updateUI();
 
   sunAt(S.day, _sun);
@@ -264,23 +267,28 @@ function frame() {
   // Young stems bend toward the sun; mature blooms hold a little steadier.
   const bent = S.trackStrength * (1 - S.ripe * 0.28) * (1 - night * 0.65);
   _bend.set(_sun.x * 0.52 * bent, _sun.z * 0.14 * bent);
-  bendVel.x += (_bend.x - bendCur.x) * 16 * dt; bendVel.y += (_bend.y - bendCur.y) * 16 * dt;
-  const bd = Math.exp(-5.5 * dt);
-  bendVel.multiplyScalar(bd); bendCur.addScaledVector(bendVel, dt);
-  L.uBend.value.copy(bendCur);
-
-  stemTangent(1, L.uBend.value, S.grow, S.trackStrength, simT, S.wind, _tan);
 
   // Heliotropism: head turns to the sun with spring inertia; at night it slowly
   // resets to face east; mature plants can be locked east like real sunflowers.
+  stemTangent(1, L.uBend.value, S.grow, S.trackStrength, simT, S.wind, _tan);
   _des.copy(_sun).lerp(_tan, 0.18).normalize();
   _des.lerp(EAST, night * 0.85);
   if (S.eastLock) _des.lerp(EAST, sm(0.65, 1.0, L.uBloom.value) * 0.9);
   _des.lerp(NOD, S.ripe * 0.35).normalize();
   if (S.trackStrength < 1) _des.lerp(_tan, 1 - S.trackStrength).normalize();
-  headVel.addScaledVector(_des.clone().sub(headN), 28 * dt);
-  headVel.multiplyScalar(Math.exp(-7.0 * dt));
-  headN.addScaledVector(headVel, dt).normalize();
+
+  const steps = Math.max(1, Math.ceil(wallDt / 0.033));
+  const sdt = wallDt / steps;
+  for (let k = 0; k < steps; k++) {
+    bendVel.x += (_bend.x - bendCur.x) * 16 * sdt;
+    bendVel.y += (_bend.y - bendCur.y) * 16 * sdt;
+    bendVel.multiplyScalar(Math.exp(-5.5 * sdt));
+    bendCur.addScaledVector(bendVel, sdt);
+    headVel.addScaledVector(_des.clone().sub(headN), 28 * sdt);
+    headVel.multiplyScalar(Math.exp(-7.0 * sdt));
+    headN.addScaledVector(headVel, sdt).normalize();
+  }
+  L.uBend.value.copy(bendCur);
   L.uHeadN.value.copy(headN);
   plant.update();
 

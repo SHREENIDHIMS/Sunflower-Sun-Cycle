@@ -8,6 +8,7 @@ A procedurally built three.js sunflower by **Shreenidhi**, inspired by real sunf
 - **Grows from seed:** seed husk → cotyledons (seed leaves) → alternate true leaves along the stem → tight green bud → opening bloom → ripening seed head.
 - **Heliotropism:** the young stem bends and the head turns toward the moving sun with spring-damped inertia, then slowly resets to face east overnight (a real circadian behaviour). When mature, an optional *Mature east-lock* reproduces how adult sunflowers stop tracking and face east.
 - **Real flower anatomy:** 34 notched ray florets with striated golden ligules, ~3,400 disk florets arranged in a Vogel/Fibonacci phyllotaxis spiral that open in ring-like pseudowhorls from the rim inward, two overlapping rows of green involucral bracts that wrap the bud and fold back at anthesis, veined cordate leaves, and drifting pollen with visiting bees.
+- **Compact 12-second cycle:** on load the seed grows to full bloom in ~8.5 seconds, ripens over ~3.5 seconds, while the sun completes a full dawn-to-night arc every 12 seconds (frame-rate independent).
 
 ## Run it
 
