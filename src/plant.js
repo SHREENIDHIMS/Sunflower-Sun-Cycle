@@ -177,8 +177,8 @@ function receptacleGeometry() {
 }
 
 // ------------------------------------------------------------------ build the whole plant
-export function createSunflower() {
-  rng.reset(2026);
+export function createSunflower(seed = 2026) {
+  rng.reset(seed);
   const group = new THREE.Group();
   const shared = { ...L };
 

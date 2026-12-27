@@ -34,16 +34,6 @@ const bloom = new UnrealBloomPass(new V2(innerWidth, innerHeight), 0.32, 0.65, 0
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
-// ------------------------------------------------------------------ world
-const sky = createSky(); scene.add(sky);
-const sunDisc = createSunDisc(); scene.add(sunDisc);
-const world = createGround(); scene.add(world.group);
-const motes = createMotes(); scene.add(motes.pts);
-const bees = createBees(); scene.add(bees.group);
-
-let plant = createSunflower();
-scene.add(plant.group);
-
 // ------------------------------------------------------------------ simulation state
 const S = {
   day: 0.36,          // 0 midnight, 0.25 sunrise, 0.5 noon, 0.75 sunset
@@ -60,6 +50,17 @@ const S = {
   seed: 2026,
   recording: false,
 };
+
+// ------------------------------------------------------------------ world
+const sky = createSky(); scene.add(sky);
+const sunDisc = createSunDisc(); scene.add(sunDisc);
+const world = createGround(); scene.add(world.group);
+const motes = createMotes(); scene.add(motes.pts);
+const bees = createBees(); scene.add(bees.group);
+
+let plant = createSunflower(S.seed);
+scene.add(plant.group);
+
 const headN = new V3(0.6, 0.6, 0.5).normalize();
 const headVel = new V3();
 const bendCur = new V2(0.25, 0.04), bendVel = new V2();
@@ -159,7 +160,7 @@ $('newPlant').onclick = () => {
   S.seed = s; $('seed').value = s;
   scene.remove(plant.group);
   plant.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-  plant = createSunflower();
+  plant = createSunflower(S.seed);
   scene.add(plant.group);
   setQuality(S.qIdx);
 };
